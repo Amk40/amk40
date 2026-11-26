@@ -1,0 +1,949 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Core Identity & Validation Primitives
+    // ---------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true && request.auth.token.email == 'asadbdcom50@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptNum(data, field) {
+      return !(field in data) || (data[field] is number);
+    }
+
+    // ---------------------------------------------------------
+    // Entity Validation Blueprints
+    // ---------------------------------------------------------
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+        'siteName', 'domain', 'copyrightYear', 'marqueeMessage',
+        'maintenanceMode', 'whatsappNumber', 'supportEmail', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'siteName', 'logoUrl', 'domain', 'copyrightYear', 'marqueeMessage',
+        'marqueeMessageBn', 'promoBannerTitle', 'maintenanceMode',
+        'whatsappNumber', 'telegramLink', 'supportEmail', 'facebookLink',
+        'minDeposit', 'maxDeposit', 'updatedAt'
+      ]) &&
+      data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 60 &&
+      isOptStr(data, 'logoUrl', 500) &&
+      data.domain is string && data.domain.size() <= 120 &&
+      data.copyrightYear is string && data.copyrightYear.size() <= 10 &&
+      data.marqueeMessage is string && data.marqueeMessage.size() <= 500 &&
+      isOptStr(data, 'marqueeMessageBn', 500) &&
+      isOptStr(data, 'promoBannerTitle', 150) &&
+      data.maintenanceMode is bool &&
+      data.whatsappNumber is string && data.whatsappNumber.size() <= 30 &&
+      isOptStr(data, 'telegramLink', 250) &&
+      data.supportEmail is string && data.supportEmail.size() <= 120 &&
+      isOptStr(data, 'facebookLink', 250) &&
+      isOptNum(data, 'minDeposit') &&
+      isOptNum(data, 'maxDeposit') &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAutoDepositConfig(data) {
+      return data.keys().hasAll([
+        'appConnected', 'deviceName', 'simSlot', 'minAmount', 'maxAmount', 'autoApproveLimit', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'appConnected', 'deviceName', 'simSlot', 'minAmount', 'maxAmount', 'autoApproveLimit', 'updatedAt'
+      ]) &&
+      data.appConnected is bool &&
+      data.deviceName is string && data.deviceName.size() <= 120 &&
+      data.simSlot is string && data.simSlot.size() <= 120 &&
+      data.minAmount is number && data.minAmount >= 0 &&
+      data.maxAmount is number && data.maxAmount >= data.minAmount &&
+      data.autoApproveLimit is number && data.autoApproveLimit >= 0 &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidBanner(data) {
+      return data.keys().hasAll(['id', 'headline', 'theme', 'active', 'updatedAt']) &&
+      data.keys().hasOnly([
+        'id', 'kicker', 'headline', 'subline', 'badge',
+        'theme', 'imageUrl', 'category', 'active', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      isOptStr(data, 'kicker', 80) &&
+      data.headline is string && data.headline.size() >= 1 && data.headline.size() <= 120 &&
+      isOptStr(data, 'subline', 200) &&
+      isOptStr(data, 'badge', 40) &&
+      data.theme in ['emerald', 'gold', 'crimson', 'teal'] &&
+      isOptStr(data, 'imageUrl', 500) &&
+      isOptStr(data, 'category', 50) &&
+      data.active is bool &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidNotice(data) {
+      return data.keys().hasAll(['id', 'title', 'message', 'level', 'active', 'createdAt', 'updatedAt']) &&
+      data.keys().hasOnly([
+        'id', 'title', 'message', 'messageBn', 'level', 'active', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+      data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+      isOptStr(data, 'messageBn', 500) &&
+      data.level in ['info', 'promo', 'alert'] &&
+      data.active is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+        'id', 'title', 'provider', 'category', 'price', 'active', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'title', 'zhTitle', 'provider', 'providerId', 'gameCode',
+        'agGameId', 'officialGameId', 'agCategoryCode', 'agType',
+        'category', 'description', 'price',
+        'imageUrl', 'badge', 'accentFrom', 'accentTo', 'artType', 'rtp',
+        'featured', 'isLive', 'launchMode', 'active', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+      isOptStr(data, 'zhTitle', 100) &&
+      data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 60 &&
+      isOptStr(data, 'providerId', 60) &&
+      isOptStr(data, 'gameCode', 100) &&
+      isOptStr(data, 'agGameId', 100) &&
+      isOptStr(data, 'officialGameId', 60) &&
+      isOptStr(data, 'agCategoryCode', 60) &&
+      isOptStr(data, 'agType', 30) &&
+      data.category in [
+        'Live Casino Games', 'Slot Games', 'Sports Betting Games', 'Live Sports',
+        'Roulette', 'Blackjack', 'Baccarat', 'Poker', 'Fishing Games',
+        'Crash Games', 'Arcade Games', 'Table Games', 'Card Games', 'Lottery Games',
+        'Hot Games', 'Slot', 'Casino', 'Cricket', 'Crash', 'Table', 'Fishing'
+      ] &&
+      isOptStr(data, 'description', 500) &&
+      data.price is number && data.price >= 0 &&
+      isOptStr(data, 'imageUrl', 500) &&
+      isOptStr(data, 'badge', 20) &&
+      isOptStr(data, 'accentFrom', 20) &&
+      isOptStr(data, 'accentTo', 20) &&
+      isOptStr(data, 'artType', 30) &&
+      isOptStr(data, 'rtp', 20) &&
+      (!('featured' in data) || data.featured is bool) &&
+      (!('isLive' in data) || data.isLive is bool) &&
+      (!('launchMode' in data) || data.launchMode in ['Official API', 'Platform Catalog']) &&
+      data.active is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidGameProvider(data) {
+      return data.keys().hasAll([
+        'id', 'name', 'code', 'enabled', 'environment', 'walletMode', 'apiBaseUrl',
+        'currency', 'supportedCategories', 'commercialLicenseVerified',
+        'jurisdictionApproved', 'officialApiApproved', 'connectionStatus', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'name', 'code', 'enabled', 'environment', 'walletMode', 'apiBaseUrl',
+        'operatorId', 'currency', 'supportedCategories', 'commercialLicenseVerified',
+        'jurisdictionApproved', 'officialApiApproved', 'licenseAuthority',
+        'restrictedCountries', 'connectionStatus', 'lastTestedAt', 'lastLatencyMs',
+        'lastStatusMessage', 'accentColor', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+      data.code is string && data.code.size() >= 1 && data.code.size() <= 20 &&
+      data.enabled is bool &&
+      data.environment in ['Sandbox', 'Production'] &&
+      data.walletMode in ['Seamless', 'Transfer'] &&
+      data.apiBaseUrl is string && data.apiBaseUrl.size() <= 300 &&
+      isOptStr(data, 'operatorId', 80) &&
+      data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 10 &&
+      data.supportedCategories is list && data.supportedCategories.size() >= 1 && data.supportedCategories.size() <= 20 && data.supportedCategories[0] is string &&
+      data.commercialLicenseVerified is bool &&
+      data.jurisdictionApproved is bool &&
+      data.officialApiApproved is bool &&
+      isOptStr(data, 'licenseAuthority', 120) &&
+      isOptStr(data, 'restrictedCountries', 250) &&
+      data.connectionStatus in ['Connected', 'Not Configured', 'Disconnected'] &&
+      isOptStr(data, 'lastTestedAt', 60) &&
+      isOptNum(data, 'lastLatencyMs') &&
+      isOptStr(data, 'lastStatusMessage', 300) &&
+      isOptStr(data, 'accentColor', 20) &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidGameCategory(data) {
+      return data.keys().hasAll([
+        'id', 'name', 'slug', 'enabled', 'sortOrder', 'description', 'iconKey', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'name', 'slug', 'enabled', 'sortOrder', 'description', 'iconKey', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+      data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 60 &&
+      data.enabled is bool &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+      data.description is string && data.description.size() <= 300 &&
+      data.iconKey is string && data.iconKey.size() <= 40 &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidApiErrorLog(data) {
+      return data.keys().hasAll([
+        'id', 'providerId', 'providerName', 'endpoint', 'errorCode', 'message', 'httpStatus', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'providerId', 'providerName', 'endpoint', 'errorCode', 'message',
+        'httpStatus', 'latencyMs', 'actorUid', 'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.providerId is string && data.providerId.size() >= 1 && data.providerId.size() <= 80 &&
+      data.providerName is string && data.providerName.size() >= 1 && data.providerName.size() <= 80 &&
+      data.endpoint is string && data.endpoint.size() <= 300 &&
+      data.errorCode is string && data.errorCode.size() <= 60 &&
+      data.message is string && data.message.size() <= 400 &&
+      data.httpStatus is number &&
+      isOptNum(data, 'latencyMs') &&
+      isOptStr(data, 'actorUid', 128) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidRecentlyPlayed(data) {
+      return data.keys().hasAll([
+        'id', 'uid', 'gameId', 'gameTitle', 'provider', 'category', 'artType', 'accentFrom', 'accentTo', 'playedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'uid', 'gameId', 'gameTitle', 'provider', 'providerId', 'category', 'artType', 'accentFrom', 'accentTo', 'playedAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.uid) &&
+      data.gameId is string && data.gameId.size() >= 1 && data.gameId.size() <= 128 &&
+      data.gameTitle is string && data.gameTitle.size() >= 1 && data.gameTitle.size() <= 100 &&
+      data.provider is string && data.provider.size() <= 60 &&
+      isOptStr(data, 'providerId', 60) &&
+      data.category is string && data.category.size() <= 60 &&
+      data.artType is string && data.artType.size() <= 30 &&
+      data.accentFrom is string && data.accentFrom.size() <= 20 &&
+      data.accentTo is string && data.accentTo.size() <= 20 &&
+      data.playedAt is timestamp;
+    }
+
+    function isValidGameSession(data) {
+      return data.keys().hasAll([
+        'id', 'uid', 'username', 'gameId', 'gameTitle', 'providerId', 'providerName',
+        'category', 'launchStatus', 'reason', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'uid', 'username', 'gameId', 'gameTitle', 'providerId', 'providerName',
+        'category', 'launchStatus', 'reason', 'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.uid) &&
+      data.username is string && data.username.size() <= 60 &&
+      data.gameId is string && data.gameId.size() <= 128 &&
+      data.gameTitle is string && data.gameTitle.size() <= 100 &&
+      data.providerId is string && data.providerId.size() <= 60 &&
+      data.providerName is string && data.providerName.size() <= 80 &&
+      data.category is string && data.category.size() <= 60 &&
+      data.launchStatus in ['Authorized', 'Blocked - Missing API/License', 'Error'] &&
+      data.reason is string && data.reason.size() <= 300 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidInvestmentPlan(data) {
+      return data.keys().hasAll([
+        'id', 'name', 'minAmount', 'maxAmount', 'dailyReturnPct',
+        'durationDays', 'active', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'name', 'description', 'minAmount', 'maxAmount',
+        'dailyReturnPct', 'durationDays', 'imageUrl', 'active', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+      isOptStr(data, 'description', 500) &&
+      data.minAmount is number && data.minAmount > 0 &&
+      data.maxAmount is number && data.maxAmount >= data.minAmount &&
+      data.dailyReturnPct is number && data.dailyReturnPct > 0 && data.dailyReturnPct <= 100 &&
+      data.durationDays is number && data.durationDays >= 1 && data.durationDays <= 3650 &&
+      isOptStr(data, 'imageUrl', 500) &&
+      data.active is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidInvestment(data) {
+      return data.keys().hasAll([
+        'id', 'uid', 'username', 'planId', 'planName', 'amount',
+        'dailyReturnPct', 'durationDays', 'totalReturnPaid', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'uid', 'username', 'planId', 'planName', 'amount',
+        'dailyReturnPct', 'durationDays', 'totalReturnPaid', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.uid) &&
+      data.username is string && data.username.size() >= 1 && data.username.size() <= 60 &&
+      isValidId(data.planId) &&
+      data.planName is string && data.planName.size() >= 1 && data.planName.size() <= 100 &&
+      data.amount is number && data.amount > 0 &&
+      data.dailyReturnPct is number && data.dailyReturnPct > 0 &&
+      data.durationDays is number && data.durationDays >= 1 &&
+      data.totalReturnPaid is number && data.totalReturnPaid >= 0 &&
+      data.status in ['Pending', 'Active', 'Completed', 'Rejected'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll([
+        'uid', 'username', 'email', 'balance', 'creditRef', 'exposure',
+        'exposureLimit', 'vipLevel', 'exp', 'commission', 'status', 'role',
+        'ownReferCode', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'username', 'email', 'mobile', 'phoneVerified', 'dateOfBirth', 'referCode',
+        'ownReferCode', 'exp', 'vipLevel', 'balance', 'creditRef', 'exposure',
+        'exposureLimit', 'commission', 'status', 'role', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.username is string && data.username.size() >= 2 && data.username.size() <= 60 &&
+      data.email is string && data.email.size() <= 120 &&
+      isOptStr(data, 'mobile', 20) &&
+      (!('phoneVerified' in data) || data.phoneVerified is bool) &&
+      isOptStr(data, 'dateOfBirth', 20) &&
+      isOptStr(data, 'referCode', 30) &&
+      data.ownReferCode is string && data.ownReferCode.size() <= 30 &&
+      data.exp is number && data.exp >= 0 &&
+      data.vipLevel is number && data.vipLevel >= 1 && data.vipLevel <= 10 &&
+      data.balance is number && data.balance >= 0 &&
+      data.creditRef is number && data.creditRef >= 0 &&
+      data.exposure is number && data.exposure >= 0 &&
+      data.exposureLimit is number && data.exposureLimit >= 0 &&
+      data.commission is number && data.commission >= 0 &&
+      data.status in ['Active', 'Suspended', 'Locked'] &&
+      data.role == 'user' &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAccountLookup(data) {
+      return data.keys().hasAll(['id', 'uid', 'authEmail', 'hasRealEmail', 'createdAt']) &&
+      data.keys().hasOnly(['id', 'uid', 'authEmail', 'hasRealEmail', 'phoneVerified', 'createdAt']) &&
+      isValidId(data.id) &&
+      isValidId(data.uid) &&
+      data.authEmail is string && data.authEmail.size() >= 3 && data.authEmail.size() <= 120 &&
+      data.hasRealEmail is bool &&
+      (!('phoneVerified' in data) || data.phoneVerified is bool) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll([
+        'uid', 'email', 'username', 'mainBalance', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'email', 'username', 'firstName', 'lastName', 'primaryNumber',
+        'timeZone', 'mainBalance', 'referralCode', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.email is string && data.email.size() <= 120 &&
+      data.username is string && data.username.size() <= 60 &&
+      isOptStr(data, 'firstName', 60) &&
+      isOptStr(data, 'lastName', 60) &&
+      isOptStr(data, 'primaryNumber', 30) &&
+      isOptStr(data, 'timeZone', 60) &&
+      data.mainBalance is number && data.mainBalance >= 0 &&
+      isOptStr(data, 'referralCode', 30) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentMethod(data) {
+      return data.keys().hasAll([
+        'id', 'name', 'code', 'supportsPersonal', 'supportsAgent',
+        'sortOrder', 'active', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'name', 'code', 'logoUrl', 'accentColor', 'categoryType',
+        'supportsPersonal', 'supportsAgent', 'sortOrder', 'active',
+        'instructions', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+      data.code is string && data.code.size() >= 1 && data.code.size() <= 24 &&
+      isOptStr(data, 'logoUrl', 500) &&
+      isOptStr(data, 'accentColor', 20) &&
+      (!('categoryType' in data) || data.categoryType in ['Mobile Wallet', 'Bank Transfer', 'Crypto / Other']) &&
+      data.supportsPersonal is bool &&
+      data.supportsAgent is bool &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+      data.active is bool &&
+      isOptStr(data, 'instructions', 500) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidBank(data) {
+      return data.keys().hasAll([
+        'id', 'bankName', 'category', 'accountName', 'accountNumber', 'active', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'companyId', 'bankName', 'category', 'channelType',
+        'accountName', 'accountNumber', 'logoUrl', 'instructions',
+        'active', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      isOptStr(data, 'companyId', 128) &&
+      data.bankName is string && data.bankName.size() >= 1 && data.bankName.size() <= 60 &&
+      data.category in ['Deposit', 'Withdrawal'] &&
+      (!('channelType' in data) || data.channelType in ['Personal', 'Agent']) &&
+      data.accountName is string && data.accountName.size() >= 1 && data.accountName.size() <= 80 &&
+      data.accountNumber is string && data.accountNumber.size() >= 4 && data.accountNumber.size() <= 40 &&
+      isOptStr(data, 'logoUrl', 500) &&
+      isOptStr(data, 'instructions', 500) &&
+      data.active is bool &&
+      data.createdAt is timestamp &&
+      (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+        'id', 'uid', 'trxId', 'date', 'createdAt', 'type', 'playerId', 'username',
+        'bank', 'accountType', 'accountNumber', 'senderNumber', 'amount', 'status', 'remark'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'uid', 'trxId', 'date', 'createdAt', 'type', 'playerId', 'username',
+        'bank', 'channelType', 'accountType', 'accountNumber', 'senderNumber', 'amount',
+        'bonusAmount', 'promo', 'status', 'remark', 'processedBy', 'processedAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.uid) &&
+      data.trxId is string && data.trxId.size() >= 3 && data.trxId.size() <= 60 &&
+      data.date is string && data.date.size() <= 60 &&
+      data.createdAt is timestamp &&
+      data.type in ['deposit', 'withdrawal'] &&
+      data.playerId is string && data.playerId.size() <= 128 &&
+      data.username is string && data.username.size() <= 60 &&
+      data.bank is string && data.bank.size() >= 1 && data.bank.size() <= 60 &&
+      (!('channelType' in data) || data.channelType in ['Personal', 'Agent']) &&
+      data.accountType is string && data.accountType.size() <= 60 &&
+      data.accountNumber is string && data.accountNumber.size() <= 40 &&
+      data.senderNumber is string && data.senderNumber.size() <= 40 &&
+      data.amount is number && data.amount > 0 && data.amount <= 1000000 &&
+      isOptNum(data, 'bonusAmount') &&
+      isOptStr(data, 'promo', 80) &&
+      data.status in ['Pending', 'Completed', 'Rejected'] &&
+      data.remark is string && data.remark.size() <= 200 &&
+      isOptStr(data, 'processedBy', 128) &&
+      (!('processedAt' in data) || data.processedAt is timestamp);
+    }
+
+    function isValidStatement(data) {
+      return data.keys().hasAll([
+        'id', 'uid', 'username', 'date', 'kind', 'amount', 'balanceAfter', 'remark', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'uid', 'username', 'date', 'kind', 'amount', 'balanceAfter', 'remark', 'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.uid) &&
+      data.username is string && data.username.size() <= 60 &&
+      data.date is string && data.date.size() <= 60 &&
+      data.kind in ['Debits', 'Credits'] &&
+      data.amount is number &&
+      data.balanceAfter is number && data.balanceAfter >= 0 &&
+      data.remark is string && data.remark.size() <= 250 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidBet(data) {
+      return data.keys().hasAll([
+        'id', 'uid', 'betId', 'playerId', 'username', 'date', 'placedAt',
+        'sport', 'eventName', 'market', 'selection', 'betType', 'odds',
+        'gameTitle', 'provider', 'stake', 'liability', 'potentialProfit',
+        'payout', 'net', 'status', 'ipAddress'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'uid', 'betId', 'playerId', 'username', 'productId', 'date', 'placedAt',
+        'sport', 'eventName', 'market', 'selection', 'betType', 'odds',
+        'gameTitle', 'provider', 'stake', 'liability', 'potentialProfit',
+        'payout', 'net', 'status', 'ipAddress'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.uid) &&
+      data.betId is string && data.betId.size() <= 60 &&
+      data.playerId is string && data.playerId.size() <= 128 &&
+      data.username is string && data.username.size() <= 60 &&
+      isOptStr(data, 'productId', 128) &&
+      data.date is string && data.date.size() <= 60 &&
+      data.placedAt is timestamp &&
+      data.sport in ['Cricket', 'Soccer', 'Tennis', 'Casino'] &&
+      data.eventName is string && data.eventName.size() <= 120 &&
+      data.market is string && data.market.size() <= 80 &&
+      data.selection is string && data.selection.size() <= 80 &&
+      data.betType in ['Back', 'Lay', 'Casino'] &&
+      data.odds is number && data.odds >= 1 &&
+      data.gameTitle is string && data.gameTitle.size() <= 100 &&
+      data.provider is string && data.provider.size() <= 60 &&
+      data.stake is number && data.stake > 0 &&
+      data.liability is number && data.liability >= 0 &&
+      data.potentialProfit is number && data.potentialProfit >= 0 &&
+      data.payout is number && data.payout >= 0 &&
+      data.net is number &&
+      data.status in ['Active', 'Won', 'Lost'] &&
+      data.ipAddress is string && data.ipAddress.size() <= 60;
+    }
+
+    function isValidEWallet(data) {
+      return data.keys().hasAll([
+        'id', 'uid', 'username', 'bank', 'accountNumber', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'uid', 'username', 'bank', 'accountNumber', 'accountName', 'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.uid) &&
+      data.username is string && data.username.size() <= 60 &&
+      data.bank is string && data.bank.size() >= 1 && data.bank.size() <= 60 &&
+      data.accountNumber is string && data.accountNumber.size() >= 10 && data.accountNumber.size() <= 20 &&
+      isOptStr(data, 'accountName', 60) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidTurnover(data) {
+      return data.keys().hasAll([
+        'id', 'uid', 'username', 'title', 'type', 'targetAmount',
+        'completedAmount', 'status', 'claimed', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'uid', 'username', 'title', 'type', 'targetAmount',
+        'completedAmount', 'status', 'claimed', 'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.uid) &&
+      data.username is string && data.username.size() <= 60 &&
+      data.title is string && data.title.size() <= 120 &&
+      data.type in ['Cash', 'Bonus'] &&
+      data.targetAmount is number && data.targetAmount >= 0 &&
+      data.completedAmount is number && data.completedAmount >= 0 &&
+      data.status in ['Active', 'Completed'] &&
+      data.claimed is bool &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+        'id', 'action', 'actorUid', 'actorEmail', 'remark', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'action', 'actorUid', 'actorEmail', 'targetUid', 'targetUsername',
+        'amount', 'beforeBalance', 'afterBalance', 'remark', 'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.action in [
+        'DEPOSIT_APPROVE', 'DEPOSIT_REJECT', 'WITHDRAW_APPROVE', 'WITHDRAW_REJECT',
+        'BANKING_ADJUST', 'BET_SETTLE', 'INVESTMENT_APPROVE', 'INVESTMENT_ROI',
+        'USER_STATUS', 'CONFIG_UPDATE', 'PROVIDER_UPDATE', 'CATEGORY_UPDATE', 'API_TEST'
+      ] &&
+      isValidId(data.actorUid) &&
+      data.actorEmail is string && data.actorEmail.size() <= 120 &&
+      isOptStr(data, 'targetUid', 128) &&
+      isOptStr(data, 'targetUsername', 60) &&
+      isOptNum(data, 'amount') &&
+      isOptNum(data, 'beforeBalance') &&
+      isOptNum(data, 'afterBalance') &&
+      data.remark is string && data.remark.size() <= 300 &&
+      data.createdAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Collection Rules
+    // ---------------------------------------------------------
+
+    // Test connection doc (read-only ping)
+    match /test/{docId} {
+      allow get: if isValidId(docId);
+    }
+
+    // Global Site Config & Admin Auto-Deposit Config
+    match /config/{configId} {
+      allow get: if isValidId(configId) && (configId == 'site' || isAdmin());
+      allow list: if false;
+      allow create, update: if isAdmin() && isValidId(configId) && (
+        (configId == 'site' && isValidSiteConfig(incoming()) && incoming().updatedAt == request.time) ||
+        (configId == 'autoDeposit' && isValidAutoDepositConfig(incoming()) && incoming().updatedAt == request.time)
+      );
+      allow delete: if false;
+    }
+
+    // Promotional Banners (no PII)
+    match /banners/{bannerId} {
+      allow get: if isValidId(bannerId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(bannerId) &&
+        isValidBanner(incoming()) && incoming().id == bannerId && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(bannerId);
+    }
+
+    // Notices & Announcements (no PII)
+    match /notices/{noticeId} {
+      allow get: if isValidId(noticeId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(noticeId) &&
+        isValidNotice(incoming()) && incoming().id == noticeId &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(noticeId) &&
+        isValidNotice(incoming()) && incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(noticeId);
+    }
+
+    // Products / Games (no PII)
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(productId) &&
+        isValidProduct(incoming()) && incoming().id == productId &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(productId) &&
+        isValidProduct(incoming()) && incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // Investment Plans (no PII)
+    match /investmentPlans/{planId} {
+      allow get: if isValidId(planId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(planId) &&
+        isValidInvestmentPlan(incoming()) && incoming().id == planId &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(planId) &&
+        isValidInvestmentPlan(incoming()) && incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(planId);
+    }
+
+    // Dynamic Payment Companies (public logo/name/modes, managed by Admin)
+    match /paymentMethods/{methodId} {
+      allow get: if isValidId(methodId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(methodId) &&
+        isValidPaymentMethod(incoming()) && incoming().id == methodId &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(methodId) &&
+        isValidPaymentMethod(incoming()) && incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(methodId);
+    }
+
+    // Gateway Bank Accounts (public deposit/withdrawal channel numbers, managed by Admin)
+    match /banks/{bankId} {
+      allow get: if isValidId(bankId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(bankId) &&
+        isValidBank(incoming()) && incoming().id == bankId;
+      allow delete: if isAdmin() && isValidId(bankId);
+    }
+
+    // Admins Registry
+    match /admins/{uid} {
+      allow get: if isAdmin() && isValidId(uid);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(uid) &&
+        isValidAdmin(incoming()) && incoming().uid == uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Unique Username / Mobile / Email Lookup Index (No listing, no user PII/balance)
+    match /accountLookup/{lookupId} {
+      allow get: if isValidId(lookupId);
+      allow list: if false;
+      allow create: if isValidId(lookupId) && isSignedIn() && isValidAccountLookup(incoming()) &&
+        incoming().id == lookupId &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (!('phoneVerified' in incoming()) || incoming().phoneVerified == false || request.auth.token.phone_number != null) &&
+        !exists(/databases/$(database)/documents/accountLookup/$(lookupId));
+      allow update: if isValidId(lookupId) && isValidAccountLookup(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        (!('phoneVerified' in incoming()) || incoming().phoneVerified == false || request.auth.token.phone_number != null) && (
+          isAdmin() ||
+          (
+            isSignedIn() &&
+            existing().uid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['phoneVerified', 'authEmail', 'hasRealEmail'])
+          )
+        );
+      allow delete: if isValidId(lookupId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().uid == request.auth.uid)
+      );
+    }
+
+    // Users (PII + Authoritative Balance — Users CANNOT modify balance/status/role/username)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isOwner(uid) && isValidUser(incoming()) &&
+        incoming().uid == uid &&
+        incoming().balance == 0 &&
+        incoming().creditRef == 0 &&
+        incoming().exposure == 0 &&
+        incoming().vipLevel == 1 &&
+        incoming().exp == 0 &&
+        incoming().commission == 0 &&
+        incoming().status == 'Active' &&
+        incoming().role == 'user' &&
+        (!('phoneVerified' in incoming()) || incoming().phoneVerified == false || request.auth.token.phone_number != null) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isOwner(uid) &&
+            incoming().username == existing().username &&
+            (!('phoneVerified' in incoming()) || incoming().phoneVerified == false || request.auth.token.phone_number != null) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'mobile', 'phoneVerified', 'dateOfBirth', 'referCode', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Deposits & Withdrawals
+    match /transactions/{txId} {
+      allow get: if isValidId(txId) && (isOwner(existing().uid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(txId) && isSignedIn() && isValidTransaction(incoming()) &&
+        incoming().id == txId &&
+        incoming().uid == request.auth.uid &&
+        incoming().status == 'Pending' &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'Active' &&
+        (
+          incoming().type == 'deposit' ||
+          (
+            incoming().type == 'withdrawal' &&
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance >= incoming().amount
+          )
+        );
+      allow update: if isValidId(txId) && isAdmin() && isValidTransaction(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().uid == existing().uid &&
+        incoming().type == existing().type &&
+        incoming().amount == existing().amount &&
+        incoming().createdAt == existing().createdAt &&
+        existing().status == 'Pending' &&
+        incoming().status in ['Completed', 'Rejected'] &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'remark', 'processedBy', 'processedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // User Investment Subscriptions (requires active plan & min/max amount)
+    match /investments/{invId} {
+      allow get: if isValidId(invId) && (isOwner(existing().uid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(invId) && isSignedIn() && isValidInvestment(incoming()) &&
+        incoming().id == invId &&
+        incoming().uid == request.auth.uid &&
+        incoming().status == 'Pending' &&
+        incoming().totalReturnPaid == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/investmentPlans/$(incoming().planId)) &&
+        get(/databases/$(database)/documents/investmentPlans/$(incoming().planId)).data.active == true &&
+        incoming().amount >= get(/databases/$(database)/documents/investmentPlans/$(incoming().planId)).data.minAmount &&
+        incoming().amount <= get(/databases/$(database)/documents/investmentPlans/$(incoming().planId)).data.maxAmount &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'Active' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance >= incoming().amount;
+      allow update: if isValidId(invId) && isAdmin() && isValidInvestment(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().uid == existing().uid &&
+        incoming().planId == existing().planId &&
+        incoming().amount == existing().amount &&
+        incoming().createdAt == existing().createdAt &&
+        existing().status in ['Pending', 'Active'] &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'totalReturnPaid', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Statements (Admin/System-generated financial ledger)
+    match /statements/{stId} {
+      allow get: if isValidId(stId) && (isOwner(existing().uid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(stId) && isAdmin() && isValidStatement(incoming()) &&
+        incoming().id == stId && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Bets / Product Orders (requires active product if productId is specified)
+    match /bets/{betId} {
+      allow get: if isValidId(betId) && (isOwner(existing().uid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(betId) && isSignedIn() && isValidBet(incoming()) &&
+        incoming().id == betId &&
+        incoming().uid == request.auth.uid &&
+        incoming().status == 'Active' &&
+        incoming().payout == 0 &&
+        incoming().net == 0 &&
+        incoming().placedAt == request.time &&
+        (
+          !('productId' in incoming()) ||
+          (
+            isValidId(incoming().productId) &&
+            exists(/databases/$(database)/documents/products/$(incoming().productId)) &&
+            get(/databases/$(database)/documents/products/$(incoming().productId)).data.active == true
+          )
+        ) &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'Active' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance >= incoming().stake;
+      allow update: if isValidId(betId) && isAdmin() && isValidBet(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().uid == existing().uid &&
+        incoming().stake == existing().stake &&
+        incoming().placedAt == existing().placedAt &&
+        existing().status == 'Active' &&
+        incoming().status in ['Won', 'Lost'] &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'payout', 'net']);
+      allow delete: if false;
+    }
+
+    // User Bound E-Wallets
+    match /eWallets/{walletId} {
+      allow get: if isValidId(walletId) && (isOwner(existing().uid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(walletId) && isSignedIn() && isValidEWallet(incoming()) &&
+        incoming().id == walletId &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(walletId) && (isOwner(existing().uid) || isAdmin());
+    }
+
+    // Turnovers
+    match /turnovers/{turnoverId} {
+      allow get: if isValidId(turnoverId) && (isOwner(existing().uid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create, update: if isValidId(turnoverId) && isAdmin() && isValidTurnover(incoming()) &&
+        incoming().id == turnoverId;
+      allow delete: if false;
+    }
+
+    // Immutable Financial & Administrative Audit Logs
+    match /auditLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() && isValidAuditLog(incoming()) &&
+        incoming().id == logId &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Licensed Game Providers (non-secret metadata only; secrets live on backend process.env)
+    match /gameProviders/{providerId} {
+      allow get: if isValidId(providerId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(providerId) &&
+        isValidGameProvider(incoming()) && incoming().id == providerId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(providerId);
+    }
+
+    // Game Categories (14 official gaming categories)
+    match /gameCategories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(categoryId) &&
+        isValidGameCategory(incoming()) && incoming().id == categoryId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    // Provider API Error Logs (Admin only)
+    match /apiErrorLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() && isValidApiErrorLog(incoming()) &&
+        incoming().id == logId && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // User Recently Played Games
+    match /recentlyPlayed/{entryId} {
+      allow get: if isValidId(entryId) && (isOwner(existing().uid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create, update: if isValidId(entryId) && isSignedIn() && isValidRecentlyPlayed(incoming()) &&
+        incoming().id == entryId &&
+        incoming().uid == request.auth.uid &&
+        incoming().playedAt == request.time;
+      allow delete: if isValidId(entryId) && (isOwner(existing().uid) || isAdmin());
+    }
+
+    // Immutable User Game Launch Sessions
+    match /gameSessions/{sessionId} {
+      allow get: if isValidId(sessionId) && (isOwner(existing().uid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(sessionId) && isSignedIn() && isValidGameSession(incoming()) &&
+        incoming().id == sessionId &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

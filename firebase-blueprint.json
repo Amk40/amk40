@@ -1,0 +1,603 @@
+{
+  "entities": {
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Global website branding, logo, announcements, maintenance status, and support links.",
+      "type": "object",
+      "properties": {
+        "siteName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "domain": { "type": "string", "maxLength": 120 },
+        "copyrightYear": { "type": "string", "maxLength": 10 },
+        "marqueeMessage": { "type": "string", "maxLength": 500 },
+        "marqueeMessageBn": { "type": "string", "maxLength": 500 },
+        "promoBannerTitle": { "type": "string", "maxLength": 150 },
+        "maintenanceMode": { "type": "boolean" },
+        "whatsappNumber": { "type": "string", "maxLength": 30 },
+        "telegramLink": { "type": "string", "maxLength": 250 },
+        "supportEmail": { "type": "string", "maxLength": 120 },
+        "facebookLink": { "type": "string", "maxLength": 250 },
+        "minDeposit": { "type": "number" },
+        "maxDeposit": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "siteName",
+        "domain",
+        "copyrightYear",
+        "marqueeMessage",
+        "maintenanceMode",
+        "whatsappNumber",
+        "supportEmail"
+      ]
+    },
+    "Banner": {
+      "title": "Banner",
+      "description": "Promotional hero banner displayed on the main website and promotions page.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kicker": { "type": "string", "maxLength": 80 },
+        "headline": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subline": { "type": "string", "maxLength": 200 },
+        "badge": { "type": "string", "maxLength": 40 },
+        "theme": { "type": "string", "enum": ["emerald", "gold", "crimson", "teal"] },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "maxLength": 50 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "headline", "theme", "active"]
+    },
+    "Notice": {
+      "title": "Notice",
+      "description": "Platform notice and announcement items controlled from Admin Panel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "messageBn": { "type": "string", "maxLength": 500 },
+        "level": { "type": "string", "enum": ["info", "promo", "alert"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "message", "level", "active"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Game or product managed in Admin Panel and synchronized live with the Main Website.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "zhTitle": { "type": "string", "maxLength": 100 },
+        "provider": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "providerId": { "type": "string", "maxLength": 60 },
+        "gameCode": { "type": "string", "maxLength": 100 },
+        "agGameId": { "type": "string", "maxLength": 100 },
+        "officialGameId": { "type": "string", "maxLength": 60 },
+        "agCategoryCode": { "type": "string", "maxLength": 60 },
+        "agType": { "type": "string", "maxLength": 30 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Live Casino Games",
+            "Slot Games",
+            "Sports Betting Games",
+            "Live Sports",
+            "Roulette",
+            "Blackjack",
+            "Baccarat",
+            "Poker",
+            "Fishing Games",
+            "Crash Games",
+            "Arcade Games",
+            "Table Games",
+            "Card Games",
+            "Lottery Games",
+            "Hot Games",
+            "Slot",
+            "Casino",
+            "Cricket",
+            "Crash",
+            "Table",
+            "Fishing"
+          ]
+        },
+        "description": { "type": "string", "maxLength": 500 },
+        "price": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "badge": { "type": "string", "maxLength": 20 },
+        "accentFrom": { "type": "string", "maxLength": 20 },
+        "accentTo": { "type": "string", "maxLength": 20 },
+        "artType": { "type": "string", "maxLength": 30 },
+        "rtp": { "type": "string", "maxLength": 20 },
+        "featured": { "type": "boolean" },
+        "isLive": { "type": "boolean" },
+        "launchMode": { "type": "string", "enum": ["Official API", "Platform Catalog"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "provider", "category", "price", "active"]
+    },
+    "InvestmentPlan": {
+      "title": "InvestmentPlan",
+      "description": "Investment plan configured by Admin with return rate and duration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 500 },
+        "minAmount": { "type": "number" },
+        "maxAmount": { "type": "number" },
+        "dailyReturnPct": { "type": "number" },
+        "durationDays": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "minAmount", "maxAmount", "dailyReturnPct", "durationDays", "active"]
+    },
+    "Investment": {
+      "title": "Investment",
+      "description": "User subscription to an investment plan, approved and settled by Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "planId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "planName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "amount": { "type": "number" },
+        "dailyReturnPct": { "type": "number" },
+        "durationDays": { "type": "number" },
+        "totalReturnPaid": { "type": "number" },
+        "status": { "type": "string", "enum": ["Pending", "Active", "Completed", "Rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "username", "planId", "planName", "amount", "status", "createdAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Player profile and authoritative wallet balance (balance can only be updated by Admin).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "email": { "type": "string", "maxLength": 120 },
+        "mobile": { "type": "string", "maxLength": 20 },
+        "phoneVerified": { "type": "boolean" },
+        "dateOfBirth": { "type": "string", "maxLength": 20 },
+        "referCode": { "type": "string", "maxLength": 30 },
+        "ownReferCode": { "type": "string", "maxLength": 30 },
+        "exp": { "type": "number" },
+        "vipLevel": { "type": "number" },
+        "balance": { "type": "number" },
+        "creditRef": { "type": "number" },
+        "exposure": { "type": "number" },
+        "exposureLimit": { "type": "number" },
+        "commission": { "type": "number" },
+        "status": { "type": "string", "enum": ["Active", "Suspended", "Locked"] },
+        "role": { "type": "string", "enum": ["user"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "balance", "status", "role", "createdAt"]
+    },
+    "AccountLookup": {
+      "title": "AccountLookup",
+      "description": "Unique login identifier lookup index (username, mobile, or email hash) mapping to Firebase Auth email without exposing user PII.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authEmail": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "hasRealEmail": { "type": "boolean" },
+        "phoneVerified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "authEmail", "hasRealEmail", "createdAt"]
+    },
+    "AdminAccount": {
+      "title": "AdminAccount",
+      "description": "Admin user record granting Agent Portal access.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 120 },
+        "username": { "type": "string", "maxLength": 60 },
+        "firstName": { "type": "string", "maxLength": 60 },
+        "lastName": { "type": "string", "maxLength": 60 },
+        "primaryNumber": { "type": "string", "maxLength": 30 },
+        "mainBalance": { "type": "number" },
+        "referralCode": { "type": "string", "maxLength": 30 },
+        "timeZone": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "username", "mainBalance"]
+    },
+    "PaymentCompany": {
+      "title": "PaymentCompany",
+      "description": "Supported payment gateway company (bKash, Nagad, Rocket, Upay, Bank Transfer, or custom) managed by Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "code": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "accentColor": { "type": "string", "maxLength": 20 },
+        "categoryType": { "type": "string", "enum": ["Mobile Wallet", "Bank Transfer", "Crypto / Other"] },
+        "supportsPersonal": { "type": "boolean" },
+        "supportsAgent": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "active": { "type": "boolean" },
+        "instructions": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "code", "supportsPersonal", "supportsAgent", "sortOrder", "active", "createdAt", "updatedAt"]
+    },
+    "BankAccount": {
+      "title": "BankAccount",
+      "description": "Deposit and withdrawal payment gateway numbers managed by Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyId": { "type": "string", "maxLength": 128 },
+        "bankName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "category": { "type": "string", "enum": ["Deposit", "Withdrawal"] },
+        "channelType": { "type": "string", "enum": ["Personal", "Agent"] },
+        "accountName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "accountNumber": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "instructions": { "type": "string", "maxLength": 500 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "bankName", "category", "accountName", "accountNumber", "active", "createdAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Deposit or withdrawal request submitted by a user and approved/rejected by Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "trxId": { "type": "string", "minLength": 3, "maxLength": 60 },
+        "date": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "type": { "type": "string", "enum": ["deposit", "withdrawal"] },
+        "playerId": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 60 },
+        "bank": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "channelType": { "type": "string", "enum": ["Personal", "Agent"] },
+        "accountType": { "type": "string", "maxLength": 60 },
+        "accountNumber": { "type": "string", "maxLength": 40 },
+        "senderNumber": { "type": "string", "maxLength": 40 },
+        "amount": { "type": "number" },
+        "bonusAmount": { "type": "number" },
+        "promo": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["Pending", "Completed", "Rejected"] },
+        "remark": { "type": "string", "maxLength": 200 },
+        "processedBy": { "type": "string", "maxLength": 128 },
+        "processedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "trxId", "type", "username", "bank", "amount", "status", "createdAt"]
+    },
+    "Statement": {
+      "title": "Statement",
+      "description": "User financial ledger entry generated by Admin actions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "maxLength": 60 },
+        "date": { "type": "string", "maxLength": 60 },
+        "kind": { "type": "string", "enum": ["Debits", "Credits"] },
+        "amount": { "type": "number" },
+        "balanceAfter": { "type": "number" },
+        "remark": { "type": "string", "maxLength": 250 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "username", "kind", "amount", "balanceAfter", "remark", "createdAt"]
+    },
+    "Bet": {
+      "title": "Bet",
+      "description": "Game bet / product order placed by a user and settled by Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "betId": { "type": "string", "maxLength": 60 },
+        "playerId": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 60 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 60 },
+        "placedAt": { "type": "string", "format": "date-time" },
+        "sport": { "type": "string", "enum": ["Cricket", "Soccer", "Tennis", "Casino"] },
+        "eventName": { "type": "string", "maxLength": 120 },
+        "market": { "type": "string", "maxLength": 80 },
+        "selection": { "type": "string", "maxLength": 80 },
+        "betType": { "type": "string", "enum": ["Back", "Lay", "Casino"] },
+        "odds": { "type": "number" },
+        "gameTitle": { "type": "string", "maxLength": 100 },
+        "provider": { "type": "string", "maxLength": 60 },
+        "stake": { "type": "number" },
+        "liability": { "type": "number" },
+        "potentialProfit": { "type": "number" },
+        "payout": { "type": "number" },
+        "net": { "type": "number" },
+        "status": { "type": "string", "enum": ["Active", "Won", "Lost"] },
+        "ipAddress": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["id", "uid", "betId", "username", "gameTitle", "stake", "status", "placedAt"]
+    },
+    "EWallet": {
+      "title": "EWallet",
+      "description": "User-bound withdrawal mobile wallet.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "maxLength": 60 },
+        "bank": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "accountNumber": { "type": "string", "minLength": 10, "maxLength": 20 },
+        "accountName": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "username", "bank", "accountNumber", "createdAt"]
+    },
+    "Turnover": {
+      "title": "Turnover",
+      "description": "User wagering turnover requirement managed by Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "maxLength": 60 },
+        "title": { "type": "string", "maxLength": 120 },
+        "type": { "type": "string", "enum": ["Cash", "Bonus"] },
+        "targetAmount": { "type": "number" },
+        "completedAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["Active", "Completed"] },
+        "claimed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "username", "title", "targetAmount", "completedAmount", "status"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable audit log for all deposits, withdrawals, balance adjustments, and admin settings changes.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": {
+          "type": "string",
+          "enum": [
+            "DEPOSIT_APPROVE",
+            "DEPOSIT_REJECT",
+            "WITHDRAW_APPROVE",
+            "WITHDRAW_REJECT",
+            "BANKING_ADJUST",
+            "BET_SETTLE",
+            "INVESTMENT_APPROVE",
+            "INVESTMENT_ROI",
+            "USER_STATUS",
+            "CONFIG_UPDATE",
+            "PROVIDER_UPDATE",
+            "CATEGORY_UPDATE",
+            "API_TEST"
+          ]
+        },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "maxLength": 120 },
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "targetUsername": { "type": "string", "maxLength": 60 },
+        "amount": { "type": "number" },
+        "beforeBalance": { "type": "number" },
+        "afterBalance": { "type": "number" },
+        "remark": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "action", "actorUid", "actorEmail", "remark", "createdAt"]
+    },
+    "GameProvider": {
+      "title": "GameProvider",
+      "description": "Non-secret integration configuration and compliance status for licensed game providers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "code": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "enabled": { "type": "boolean" },
+        "environment": { "type": "string", "enum": ["Sandbox", "Production"] },
+        "walletMode": { "type": "string", "enum": ["Seamless", "Transfer"] },
+        "apiBaseUrl": { "type": "string", "maxLength": 300 },
+        "operatorId": { "type": "string", "maxLength": 80 },
+        "currency": { "type": "string", "maxLength": 10 },
+        "supportedCategories": { "type": "array" },
+        "commercialLicenseVerified": { "type": "boolean" },
+        "jurisdictionApproved": { "type": "boolean" },
+        "officialApiApproved": { "type": "boolean" },
+        "licenseAuthority": { "type": "string", "maxLength": 120 },
+        "restrictedCountries": { "type": "string", "maxLength": 250 },
+        "connectionStatus": { "type": "string", "enum": ["Connected", "Not Configured", "Disconnected"] },
+        "lastTestedAt": { "type": "string", "maxLength": 60 },
+        "lastLatencyMs": { "type": "number" },
+        "lastStatusMessage": { "type": "string", "maxLength": 300 },
+        "accentColor": { "type": "string", "maxLength": 20 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "code", "enabled", "environment", "walletMode", "apiBaseUrl", "currency", "commercialLicenseVerified", "jurisdictionApproved", "officialApiApproved", "connectionStatus", "updatedAt"]
+    },
+    "GameCategory": {
+      "title": "GameCategory",
+      "description": "Managed gaming category configuration and display order.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "enabled": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "description": { "type": "string", "maxLength": 300 },
+        "iconKey": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "slug", "enabled", "sortOrder", "description", "iconKey", "updatedAt"]
+    },
+    "ApiErrorLog": {
+      "title": "ApiErrorLog",
+      "description": "Provider API connectivity and integration error logs.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "providerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "endpoint": { "type": "string", "maxLength": 300 },
+        "errorCode": { "type": "string", "maxLength": 60 },
+        "message": { "type": "string", "maxLength": 400 },
+        "httpStatus": { "type": "number" },
+        "latencyMs": { "type": "number" },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "providerId", "providerName", "endpoint", "errorCode", "message", "httpStatus", "createdAt"]
+    },
+    "RecentlyPlayed": {
+      "title": "RecentlyPlayed",
+      "description": "Per-user recently played games history.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "gameId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "gameTitle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "provider": { "type": "string", "maxLength": 60 },
+        "providerId": { "type": "string", "maxLength": 60 },
+        "category": { "type": "string", "maxLength": 60 },
+        "artType": { "type": "string", "maxLength": 30 },
+        "accentFrom": { "type": "string", "maxLength": 20 },
+        "accentTo": { "type": "string", "maxLength": 20 },
+        "playedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "gameId", "gameTitle", "provider", "category", "artType", "accentFrom", "accentTo", "playedAt"]
+    },
+    "GameSession": {
+      "title": "GameSession",
+      "description": "User game launch and session history audit record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "maxLength": 60 },
+        "gameId": { "type": "string", "maxLength": 128 },
+        "gameTitle": { "type": "string", "maxLength": 100 },
+        "providerId": { "type": "string", "maxLength": 60 },
+        "providerName": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 60 },
+        "launchStatus": { "type": "string", "enum": ["Authorized", "Blocked - Missing API/License", "Error"] },
+        "reason": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "username", "gameId", "gameTitle", "providerId", "providerName", "category", "launchStatus", "reason", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/config/site": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Global site configuration document."
+    },
+    "/banners/{bannerId}": {
+      "schema": { "$ref": "#/entities/Banner" },
+      "description": "Promotional banners collection."
+    },
+    "/notices/{noticeId}": {
+      "schema": { "$ref": "#/entities/Notice" },
+      "description": "Announcements and notices collection."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Games and products managed by Admin."
+    },
+    "/investmentPlans/{planId}": {
+      "schema": { "$ref": "#/entities/InvestmentPlan" },
+      "description": "Investment plans managed by Admin."
+    },
+    "/investments/{invId}": {
+      "schema": { "$ref": "#/entities/Investment" },
+      "description": "User investment plan subscriptions."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Player accounts and balances."
+    },
+    "/accountLookup/{lookupId}": {
+      "schema": { "$ref": "#/entities/AccountLookup" },
+      "description": "Unique identifier lookup index for username/mobile/email login and duplicate prevention."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminAccount" },
+      "description": "Admin accounts authorized for Agent Portal."
+    },
+    "/paymentMethods/{methodId}": {
+      "schema": { "$ref": "#/entities/PaymentCompany" },
+      "description": "Dynamic payment companies and Personal/Agent capabilities managed by Admin."
+    },
+    "/banks/{bankId}": {
+      "schema": { "$ref": "#/entities/BankAccount" },
+      "description": "Payment gateway bank accounts."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Deposit and withdrawal requests."
+    },
+    "/statements/{stId}": {
+      "schema": { "$ref": "#/entities/Statement" },
+      "description": "Account statement ledger entries."
+    },
+    "/bets/{betId}": {
+      "schema": { "$ref": "#/entities/Bet" },
+      "description": "Player bets and product orders."
+    },
+    "/eWallets/{walletId}": {
+      "schema": { "$ref": "#/entities/EWallet" },
+      "description": "User-bound withdrawal wallets."
+    },
+    "/turnovers/{turnoverId}": {
+      "schema": { "$ref": "#/entities/Turnover" },
+      "description": "User wagering turnover records."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable financial and administrative audit trail."
+    },
+    "/gameProviders/{providerId}": {
+      "schema": { "$ref": "#/entities/GameProvider" },
+      "description": "Licensed game provider non-secret configuration and status."
+    },
+    "/gameCategories/{categoryId}": {
+      "schema": { "$ref": "#/entities/GameCategory" },
+      "description": "Game category configuration and visibility."
+    },
+    "/apiErrorLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ApiErrorLog" },
+      "description": "Provider API connectivity and error logs."
+    },
+    "/recentlyPlayed/{entryId}": {
+      "schema": { "$ref": "#/entities/RecentlyPlayed" },
+      "description": "User recently played game history."
+    },
+    "/gameSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/GameSession" },
+      "description": "User game launch session history."
+    }
+  }
+}
