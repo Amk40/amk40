@@ -12,6 +12,18 @@ import {
   UserProfile,
 } from '../types';
 
+const API_BASE_URL = (
+  (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+    ?.VITE_API_BASE_URL || ''
+)
+  .trim()
+  .replace(/\/+$/, '');
+
+function apiUrl(path: string): string {
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  return API_BASE_URL ? `${API_BASE_URL}${cleanPath}` : cleanPath;
+}
+
 let inMemoryBackendToken: string | null = null;
 let inMemoryAdminToken: string | null = null;
 
@@ -65,7 +77,7 @@ export async function registerBackendAccount(params: {
   referCode?: string;
 }): Promise<{ ok: true; token: string; user: UserProfile } | { ok: false; error: string }> {
   try {
-    const res = await fetch('/api/auth/register', {
+    const res = await fetch(apiUrl('/api/auth/register'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
@@ -94,7 +106,7 @@ export async function loginBackendAccount(
   | { ok: false; code?: string; error: string }
 > {
   try {
-    const res = await fetch('/api/auth/login', {
+    const res = await fetch(apiUrl('/api/auth/login'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier, password }),
@@ -132,7 +144,7 @@ export async function fetchBackendPlayerBundleDetailed(): Promise<PlayerBundleFe
   const token = getBackendToken();
   if (!token) return { status: 'unauthorized' };
   try {
-    const res = await fetch('/api/auth/me', {
+    const res = await fetch(apiUrl('/api/auth/me'), {
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
     });
@@ -181,7 +193,7 @@ export async function syncFirebaseUserToBackend(
 ): Promise<void> {
   if (!firebaseIdToken) return;
   try {
-    await fetch('/api/auth/firebase-sync', {
+    await fetch(apiUrl('/api/auth/firebase-sync'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -204,7 +216,7 @@ export async function logoutBackendAccount(): Promise<void> {
   setBackendToken(null);
   if (!token) return;
   try {
-    await fetch('/api/auth/logout', {
+    await fetch(apiUrl('/api/auth/logout'), {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -220,7 +232,7 @@ export async function fetchAdminAuthStatus(): Promise<{
   emailHint: string;
 }> {
   try {
-    const res = await fetch('/api/admin/auth/status', { cache: 'no-store' });
+    const res = await fetch(apiUrl('/api/admin/auth/status'), { cache: 'no-store' });
     const data = (await res.json()) as {
       ok?: boolean;
       setupRequired?: boolean;
@@ -254,7 +266,7 @@ export async function setupAdminPasswordBackend(params: {
   error?: string;
 }> {
   try {
-    const res = await fetch('/api/admin/auth/setup-password', {
+    const res = await fetch(apiUrl('/api/admin/auth/setup-password'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
@@ -296,7 +308,7 @@ export async function loginAdminWithPasswordBackend(params: {
   error?: string;
 }> {
   try {
-    const res = await fetch('/api/admin/auth/login', {
+    const res = await fetch(apiUrl('/api/admin/auth/login'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
@@ -331,7 +343,7 @@ export async function fetchCurrentAdminSession(): Promise<AdminAccountInfo | nul
   const token = getAdminSessionToken();
   if (!token) return null;
   try {
-    const res = await fetch('/api/admin/auth/me', {
+    const res = await fetch(apiUrl('/api/admin/auth/me'), {
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
     });
@@ -352,7 +364,7 @@ export async function changeAdminPasswordBackend(params: {
   const token = params.tokenOverride || getAdminSessionToken();
   if (!token) return { ok: false, error: 'Verified Admin session required.' };
   try {
-    const res = await fetch('/api/admin/auth/change-password', {
+    const res = await fetch(apiUrl('/api/admin/auth/change-password'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -387,7 +399,7 @@ export async function exchangeFirebaseForAdminSession(
   firebaseIdToken: string
 ): Promise<{ ok: boolean; token?: string; admin?: AdminAccountInfo; error?: string }> {
   try {
-    const res = await fetch('/api/admin/auth/session', {
+    const res = await fetch(apiUrl('/api/admin/auth/session'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -421,7 +433,7 @@ export async function logoutAdminSession(): Promise<void> {
   setAdminSessionToken(null);
   if (!token) return;
   try {
-    await fetch('/api/admin/auth/logout', {
+    await fetch(apiUrl('/api/admin/auth/logout'), {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -434,7 +446,7 @@ export async function fetchAdminAccountsList(
   token: string
 ): Promise<{ ok: boolean; admins?: AdminAccountInfo[]; error?: string }> {
   try {
-    const res = await fetch('/api/admin/admins', {
+    const res = await fetch(apiUrl('/api/admin/admins'), {
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
     });
@@ -457,7 +469,7 @@ export async function addAuthorizedAdminAccount(
   email: string
 ): Promise<{ ok: boolean; admins?: AdminAccountInfo[]; error?: string }> {
   try {
-    const res = await fetch('/api/admin/admins', {
+    const res = await fetch(apiUrl('/api/admin/admins'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -484,7 +496,7 @@ export async function removeAuthorizedAdminAccount(
   email: string
 ): Promise<{ ok: boolean; admins?: AdminAccountInfo[]; error?: string }> {
   try {
-    const res = await fetch(`/api/admin/admins/${encodeURIComponent(email)}`, {
+    const res = await fetch(apiUrl(`/api/admin/admins/${encodeURIComponent(email)}`), {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -514,7 +526,7 @@ export async function syncBackendCatalogState(
 ): Promise<void> {
   if (!token) return;
   try {
-    await fetch('/api/admin/backend/catalog-sync', {
+    await fetch(apiUrl('/api/admin/backend/catalog-sync'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -534,7 +546,7 @@ export async function updateBackendPlayerProfile(updates: {
 }): Promise<{ ok: true; user: UserProfile } | { ok: false; error: string }> {
   const token = getBackendToken();
   if (!token) return { ok: false, error: 'Not signed in.' };
-  const res = await fetch('/api/player/profile', {
+  const res = await fetch(apiUrl('/api/player/profile'), {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify(updates),
@@ -552,7 +564,7 @@ export async function changeBackendPlayerPassword(
 ): Promise<{ ok: boolean; error?: string }> {
   const token = getBackendToken();
   if (!token) return { ok: false, error: 'Not signed in.' };
-  const res = await fetch('/api/auth/change-password', {
+  const res = await fetch(apiUrl('/api/auth/change-password'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ currentPassword, newPassword }),
@@ -573,7 +585,7 @@ export async function submitBackendDepositRequest(payload: {
 }): Promise<{ ok: boolean; error?: string; bundle?: PlayerBundleResponse }> {
   const token = getBackendToken();
   if (!token) return { ok: false, error: 'Not signed in.' };
-  const res = await fetch('/api/player/deposit', {
+  const res = await fetch(apiUrl('/api/player/deposit'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify(payload),
@@ -593,7 +605,7 @@ export async function submitBackendWithdrawRequest(payload: {
 }): Promise<{ ok: boolean; error?: string; bundle?: PlayerBundleResponse }> {
   const token = getBackendToken();
   if (!token) return { ok: false, error: 'Not signed in.' };
-  const res = await fetch('/api/player/withdraw', {
+  const res = await fetch(apiUrl('/api/player/withdraw'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify(payload),
@@ -613,7 +625,7 @@ export async function bindBackendPlayerEWallet(payload: {
 }): Promise<{ ok: boolean; error?: string; bundle?: PlayerBundleResponse }> {
   const token = getBackendToken();
   if (!token) return { ok: false, error: 'Not signed in.' };
-  const res = await fetch('/api/player/ewallets', {
+  const res = await fetch(apiUrl('/api/player/ewallets'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify(payload),
@@ -631,7 +643,7 @@ export async function deleteBackendPlayerEWallet(
 ): Promise<{ ok: boolean; bundle?: PlayerBundleResponse }> {
   const token = getBackendToken();
   if (!token) return { ok: false };
-  const res = await fetch(`/api/player/ewallets/${encodeURIComponent(walletId)}`, {
+  const res = await fetch(apiUrl(`/api/player/ewallets/${encodeURIComponent(walletId)}`), {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -648,7 +660,7 @@ export interface BackendPaymentConfigResponse {
 
 export async function fetchBackendPaymentConfig(): Promise<BackendPaymentConfigResponse | null> {
   try {
-    const res = await fetch('/api/payment-config', { cache: 'no-store' });
+    const res = await fetch(apiUrl('/api/payment-config'), { cache: 'no-store' });
     const data = (await res.json()) as { ok?: boolean } & Partial<BackendPaymentConfigResponse>;
     if (!res.ok || !data.ok) return null;
     return {
@@ -670,7 +682,7 @@ export async function adminUpsertBackendPaymentCompany(
   const token = tokenOverride || getAdminSessionToken();
   if (!token) return { ok: false, error: 'Admin authentication required.' };
   try {
-    const res = await fetch('/api/admin/payment-companies', {
+    const res = await fetch(apiUrl('/api/admin/payment-companies'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -708,7 +720,7 @@ export async function adminDeleteBackendPaymentCompany(
   if (!token) return { ok: false, error: 'Admin authentication required.' };
   try {
     const res = await fetch(
-      `/api/admin/payment-companies/${encodeURIComponent(id)}?source=${source}`,
+      apiUrl(`/api/admin/payment-companies/${encodeURIComponent(id)}?source=${source}`),
       {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
@@ -729,7 +741,7 @@ export async function adminUpsertBackendPaymentBank(
   const token = tokenOverride || getAdminSessionToken();
   if (!token) return { ok: false, error: 'Admin authentication required.' };
   try {
-    const res = await fetch('/api/admin/payment-banks', {
+    const res = await fetch(apiUrl('/api/admin/payment-banks'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -767,7 +779,7 @@ export async function adminDeleteBackendPaymentBank(
   if (!token) return { ok: false, error: 'Admin authentication required.' };
   try {
     const res = await fetch(
-      `/api/admin/payment-banks/${encodeURIComponent(id)}?source=${source}`,
+      apiUrl(`/api/admin/payment-banks/${encodeURIComponent(id)}?source=${source}`),
       {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
@@ -791,7 +803,7 @@ export async function syncPaymentCatalogToBackend(
   const token = tokenOverride || getAdminSessionToken();
   if (!token) return null;
   try {
-    const res = await fetch('/api/admin/payment-config/sync', {
+    const res = await fetch(apiUrl('/api/admin/payment-config/sync'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -836,7 +848,7 @@ export async function fetchAdminBackendOverview(
   firebaseIdToken: string
 ): Promise<AdminBackendOverview | null> {
   try {
-    const res = await fetch('/api/admin/backend/overview', {
+    const res = await fetch(apiUrl('/api/admin/backend/overview'), {
       headers: { Authorization: `Bearer ${firebaseIdToken}` },
       cache: 'no-store',
     });
@@ -861,14 +873,17 @@ export async function adminProcessBackendTransaction(
   action: 'Completed' | 'Rejected',
   remark: string
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await fetch(`/api/admin/backend/transactions/${encodeURIComponent(txId)}/process`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${firebaseIdToken}`,
-    },
-    body: JSON.stringify({ action, remark }),
-  });
+  const res = await fetch(
+    apiUrl(`/api/admin/backend/transactions/${encodeURIComponent(txId)}/process`),
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${firebaseIdToken}`,
+      },
+      body: JSON.stringify({ action, remark }),
+    }
+  );
   const data = (await res.json()) as { ok?: boolean; error?: string };
   return { ok: Boolean(res.ok && data.ok), error: data.error };
 }
@@ -880,7 +895,7 @@ export async function adminAdjustBackendUserBalance(
   amount: number,
   remark: string
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await fetch(`/api/admin/backend/users/${encodeURIComponent(uid)}/adjust`, {
+  const res = await fetch(apiUrl(`/api/admin/backend/users/${encodeURIComponent(uid)}/adjust`), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -902,7 +917,7 @@ export async function adminUpdateBackendUserControl(
     commission?: number;
   }
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await fetch(`/api/admin/backend/users/${encodeURIComponent(uid)}/control`, {
+  const res = await fetch(apiUrl(`/api/admin/backend/users/${encodeURIComponent(uid)}/control`), {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
